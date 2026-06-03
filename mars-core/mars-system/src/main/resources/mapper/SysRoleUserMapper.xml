@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mars.system.mapper.SysRoleUserMapper">
+
+    <insert id="insertBatch">
+        INSERT INTO sys_role_user (role_id, user_id) VALUES
+        <foreach collection="userIds" item="userId" separator=",">
+            (#{roleId}, #{userId})
+        </foreach>
+    </insert>
+
+</mapper>

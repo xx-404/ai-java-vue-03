@@ -8,11 +8,13 @@ import com.mars.common.result.PageResult;
 import com.mars.system.config.StpInterfaceImpl;
 import com.mars.system.entity.SysRole;
 import com.mars.system.entity.SysRoleMenu;
+import com.mars.system.entity.SysRoleUser;
 import com.mars.system.mapper.SysMenuMapper;
 import com.mars.system.mapper.SysRoleMapper;
 import com.mars.system.mapper.SysRoleMenuMapper;
 import com.mars.system.entity.SysRoleDept;
 import com.mars.system.mapper.SysRoleDeptMapper;
+import com.mars.system.mapper.SysRoleUserMapper;
 import com.mars.system.mapper.SysUserRoleMapper;
 import com.mars.system.service.SysRoleService;
 import lombok.RequiredArgsConstructor;
@@ -22,9 +24,6 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 
-/**
- * 角色服务实现
- */
 @Service
 @RequiredArgsConstructor
 public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> implements SysRoleService {
@@ -33,6 +32,7 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     private final SysMenuMapper menuMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleDeptMapper roleDeptMapper;
+    private final SysRoleUserMapper roleUserMapper;
 
     @Override
     public PageResult<SysRole> page(Integer page, Integer pageSize, String name, Integer status) {
@@ -51,42 +51,48 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void create(SysRole role, List<Long> menuIds, List<Long> deptIds) {
-        // 检查角色编码是否存在
+    public void create(SysRole role, List<Long> menuIds, List<Long> deptIds, List<Long> userIds) {
         if (this.getOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, role.getCode())) != null) {
             throw new BusinessException("角色编码已存在");
         }
+        if (role.getMergeRule() == null) {
+            role.setMergeRule(1);
+        }
         this.save(role);
-        // 保存角色菜单关联
         saveRoleMenus(role.getId(), menuIds);
-        // 保存角色部门关联
         if (Integer.valueOf(2).equals(role.getDataScope())) {
             saveRoleDepts(role.getId(), deptIds);
+        }
+        if (Integer.valueOf(6).equals(role.getDataScope())) {
+            saveRoleUsers(role.getId(), userIds);
         }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void update(SysRole role, List<Long> menuIds, List<Long> deptIds) {
+    public void update(SysRole role, List<Long> menuIds, List<Long> deptIds, List<Long> userIds) {
         SysRole existRole = this.getById(role.getId());
         if (existRole == null) {
             throw new BusinessException("角色不存在");
         }
-        // 检查角色编码是否存在
         SysRole byCode = this.getOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, role.getCode()));
         if (byCode != null && !byCode.getId().equals(role.getId())) {
             throw new BusinessException("角色编码已存在");
         }
+        if (role.getMergeRule() == null) {
+            role.setMergeRule(1);
+        }
         this.updateById(role);
-        // 更新角色菜单关联
         roleMenuMapper.deleteByRoleId(role.getId());
         saveRoleMenus(role.getId(), menuIds);
-        // 更新角色部门关联
         roleDeptMapper.delete(new LambdaQueryWrapper<SysRoleDept>().eq(SysRoleDept::getRoleId, role.getId()));
         if (Integer.valueOf(2).equals(role.getDataScope())) {
             saveRoleDepts(role.getId(), deptIds);
         }
-        // 角色权限变更，清除该角色下所有用户的权限缓存
+        roleUserMapper.delete(new LambdaQueryWrapper<SysRoleUser>().eq(SysRoleUser::getRoleId, role.getId()));
+        if (Integer.valueOf(6).equals(role.getDataScope())) {
+            saveRoleUsers(role.getId(), userIds);
+        }
         clearCacheByRoleId(role.getId());
     }
 
@@ -96,14 +102,20 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         }
     }
 
+    private void saveRoleUsers(Long roleId, List<Long> userIds) {
+        if (userIds != null && !userIds.isEmpty()) {
+            roleUserMapper.insertBatch(roleId, userIds);
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        // 先清除缓存（删除关联前查询受影响用户）
         clearCacheByRoleId(id);
         this.removeById(id);
         roleMenuMapper.deleteByRoleId(id);
         roleDeptMapper.delete(new LambdaQueryWrapper<SysRoleDept>().eq(SysRoleDept::getRoleId, id));
+        roleUserMapper.delete(new LambdaQueryWrapper<SysRoleUser>().eq(SysRoleUser::getRoleId, id));
     }
 
     @Override
@@ -124,13 +136,15 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     }
 
     @Override
+    public List<Long> getUserIds(Long roleId) {
+        return roleUserMapper.selectUserIdsByRoleId(roleId);
+    }
+
+    @Override
     public SysRole getByCode(String code) {
         return this.getOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, code));
     }
 
-    /**
-     * 清除指定角色下所有用户的权限缓存
-     */
     private void clearCacheByRoleId(Long roleId) {
         List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(roleId);
         if (userIds != null) {

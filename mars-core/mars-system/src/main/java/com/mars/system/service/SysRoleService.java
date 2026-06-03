@@ -24,12 +24,12 @@ public interface SysRoleService extends IService<SysRole> {
     /**
      * 创建角色
      */
-    void create(SysRole role, List<Long> menuIds, List<Long> deptIds);
+    void create(SysRole role, List<Long> menuIds, List<Long> deptIds, List<Long> userIds);
 
     /**
      * 更新角色
      */
-    void update(SysRole role, List<Long> menuIds, List<Long> deptIds);
+    void update(SysRole role, List<Long> menuIds, List<Long> deptIds, List<Long> userIds);
 
     /**
      * 删除角色
@@ -50,6 +50,11 @@ public interface SysRoleService extends IService<SysRole> {
      * 获取角色菜单ID列表
      */
     List<Long> getMenuIds(Long roleId);
+
+    /**
+     * 获取角色关联的指定用户ID列表
+     */
+    List<Long> getUserIds(Long roleId);
 
     /**
      * 根据角色编码获取角色

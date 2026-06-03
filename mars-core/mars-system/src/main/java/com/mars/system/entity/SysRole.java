@@ -34,9 +34,14 @@ public class SysRole extends BaseEntity {
     private Integer status;
 
     /**
-     * 数据范围(1全部 2自定义 3本部门 4本部门及以下 5仅本人)
+     * 数据范围(1全部 2自定义 3本部门 4本部门及以下 5仅本人 6指定人员可见 7自己创建的数据可见)
      */
     private Integer dataScope;
+
+    /**
+     * 数据权限合并规则(1最宽-OR 2最严-AND)，默认最宽
+     */
+    private Integer mergeRule;
 
     /**
      * 备注
